@@ -691,6 +691,7 @@ function showResult() {
     : win ? "雪合戦の勝者" : "また来冬";
   document.getElementById("rTitle").textContent = `『${title}』`;
   document.getElementById("rScore").textContent = `${score} pt`;
+  setRankResult({ score, title, rank: CPU_RANKS[cpuKey].label });
   const vs = `${CPU_RANKS[cpuKey].label}（${cpuStyle}）に${s.pScore}-${s.cScore}で${win ? "勝ち" : "負け"}`;
   const isNew = best[cpuKey] === undefined || score > best[cpuKey];
   if (isNew) { best[cpuKey] = score; try { localStorage.setItem("yukiBest2", JSON.stringify(best)); } catch {} showBest(); }
@@ -814,6 +815,102 @@ function playTurn(pAct) {
 window.addEventListener("DOMContentLoaded", () => {
   toggleHelp(true);
 });
+</script>
+<style>
+  .rk-btn { width:100%; padding:10px; border-radius:10px; border:1px solid var(--warn); background:var(--panel); color:var(--warn); font-weight:800; cursor:pointer; }
+  .rk-btn:disabled { opacity:.5; }
+  #rkForm { width:100%; display:flex; gap:6px; }
+  #rkName { flex:1; min-width:0; font-size:16px; padding:8px; border-radius:10px; border:1px solid #475569; background:var(--bg); color:var(--text); user-select:text; -webkit-user-select:text; }
+  #rkForm .rk-btn { width:auto; }
+  #rkMsg, #rkCount { font-size:.78rem; color:var(--muted); text-align:center; }
+  #rkOverlay { display:none; position:fixed; inset:0; background:rgba(2,6,23,.85); z-index:60; justify-content:center; align-items:center; padding:16px; }
+  #rkOverlay .modal { max-height:85vh; overflow-y:auto; }
+  #rkList { margin:0; padding-left:28px; font-size:.85rem; line-height:1.4; }
+  #rkList li { margin-bottom:6px; overflow-wrap:anywhere; }
+  #rkList small { display:block; color:var(--muted); }
+</style>
+<div id="rkOverlay">
+  <div class="modal">
+    <h3>🏆 ランキング TOP20</h3>
+    <div id="rkState" style="font-size:.85rem"></div>
+    <ol id="rkList"></ol>
+    <button type="button" class="rk-btn" onclick="document.getElementById('rkOverlay').style.display='none'">閉じる</button>
+  </div>
+</div>
+<script>
+const GAS_URL = "https://script.google.com/macros/s/AKfycbwh_3Mki2rOCOH760taQIqA3QHmx0W6tsoJNIOfmum6iSp_Fhe9yKx36pVv_laazci8DQ/exec";
+let rankResult = null, rankSent = false, rankSending = false;
+const rkEl = id => document.getElementById(id);
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} }
+};
+
+(function buildRankUI() {
+  rkEl("selectScreen").insertAdjacentHTML("afterbegin", '<button type="button" class="rk-btn" onclick="openRanking()">🏆 ランキングを見る</button>');
+  rkEl("selectScreen").insertAdjacentHTML("beforeend", '<div id="rkCount"></div>');
+  rkEl("rBest").insertAdjacentHTML("afterend",
+    '<div id="rkForm"><input id="rkName" maxlength="12" placeholder="名前（12文字まで）"><button type="button" class="rk-btn" id="rkSend" onclick="sendScore()">ランキングに登録</button></div><div id="rkMsg"></div>');
+  rkEl("rkName").value = store.get("yukiName") || "";
+})();
+
+function setRankResult(r) {
+  rankResult = r; rankSent = false;
+  rkEl("rkSend").disabled = rankSending;
+  rkEl("rkMsg").textContent = "";
+}
+
+async function sendScore() {
+  if (!rankResult || rankSent || rankSending) return;   // 同じ試合は1回だけ
+  const name = rkEl("rkName").value.trim().slice(0, 12);
+  const msg = rkEl("rkMsg");
+  if (!name) { msg.textContent = "名前を入れてください"; return; }
+  const wait = 30 - Math.floor((Date.now() - Number(store.get("yukiSentAt") || 0)) / 1000);
+  if (wait > 0) { msg.textContent = `あと${wait}秒待ってから押してください`; return; }
+  const result = rankResult;
+  rankSending = true; rkEl("rkSend").disabled = true; msg.textContent = "送信中…";
+  try {
+    await fetch(GAS_URL, { method: "POST", mode: "no-cors",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ name, ...result }) });
+    store.set("yukiName", name); store.set("yukiSentAt", Date.now());
+    if (result === rankResult) { rankSent = true; msg.textContent = "送りました！ランキングで確認してね"; }
+  } catch {
+    msg.textContent = "送れませんでした。通信を確認して、もう一度押してください";
+  }
+  rankSending = false; rkEl("rkSend").disabled = rankSent;
+}
+
+async function openRanking() {
+  const list = rkEl("rkList"), info = rkEl("rkState");
+  rkEl("rkOverlay").style.display = "flex";
+  list.textContent = ""; info.textContent = "読み込み中…";
+  try {
+    const data = await (await fetch(GAS_URL)).json();
+    if (!data.ok) throw new Error();
+    list.textContent = "";
+    info.textContent = data.ranking.length ? "" : "まだ記録がありません。一番乗りを目指そう！";
+    for (const r of data.ranking) {   // textContentで表示（名前にHTMLを書かれても実行されない）
+      const li = document.createElement("li"), sub = document.createElement("small");
+      li.textContent = `${r.name}　${r.score} pt`;
+      sub.textContent = `${r.rank}・${r.title}`;
+      li.appendChild(sub); list.appendChild(li);
+    }
+  } catch {
+    info.textContent = "読み込めませんでした。少し待って開き直してください";
+  }
+}
+
+(async function countVisit() {   // 同じ端末は1日1回だけ数える
+  const today = new Date().toDateString();
+  const first = store.get("yukiVisit") !== today;
+  try {
+    const data = await (await fetch(GAS_URL + (first ? "?visit=1" : "?visit=0"))).json();
+    if (typeof data.visitors !== "number") return;
+    if (first) store.set("yukiVisit", today);
+    rkEl("rkCount").textContent = `⛄ のべ${data.visitors}人が参戦`;
+  } catch {}
+})();
 </script>
 </body>
 </html>
