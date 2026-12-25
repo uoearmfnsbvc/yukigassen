@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>雪合戦タイマン</title>
+<title>欲張り雪合戦</title>
 <style>
   :root {
     --bg: #0f172a; --panel: #1e293b; --accent: #38bdf8;
@@ -157,7 +157,7 @@
 <body>
 <div class="app">
   <div class="top-bar">
-    <div class="header">⛄ 雪合戦タイマン</div>
+    <div class="header">⛄ 欲張り雪合戦</div>
     <span style="display:flex;gap:6px"><button type="button" id="bgmBtn" onclick="toggleBgm()" aria-label="BGMの切り替え" style="background:#1e293b;border:1px solid #334155;border-radius:999px;padding:6px 10px;color:#fff">🔊</button><button class="help-btn" onclick="toggleHelp(true)">？ ルール図解</button></span>
   </div>
 
@@ -213,6 +213,10 @@
       <div class="cpu-desc">あなたの手を見てから動く。まれに油断する（倍率 ×3.0）</div>
     </div>
     <button type="button" onclick="resetHabits(this)" style="width:100%;padding:10px;border-radius:10px;border:none;background:#38bdf8;color:#0f172a;font-weight:bold">🧹 絶対零度のクセ学習をリセット</button>
+    <div class="cpu-card" style="border-color:var(--accent)" onclick="startGame('duo')">
+      <div class="cpu-name">👥 2人で対戦（1台）</div>
+      <div class="cpu-desc">スマホを交代で持って手を選ぶ・30ターンまで</div>
+    </div>
     <div class="cpu-card" style="opacity:0.55; cursor:default;">
       <div class="cpu-name">🌐 オンライン対戦（準備中）</div>
       <div class="cpu-desc">今後のアップデートで追加予定</div>
@@ -221,7 +225,7 @@
 
   <div id="battleScreen" class="battle-screen">
     <div class="scoreboard">
-      <div>あなた <span id="pScore" class="score-num">0</span></div>
+      <div><span id="pName">あなた</span> <span id="pScore" class="score-num">0</span></div>
       <div style="color:var(--muted); font-size:0.82rem;">3点先取</div>
       <div><span id="cScore" class="score-num">0</span> <span id="cLabel">CPU</span></div>
     </div>
@@ -328,6 +332,8 @@ function toggleHelp(show) {
 }
 
 function startGame(key) {
+  if (key === "duo") return startDuo();
+  duoReset();
   cpuKey = CPU_RANKS[key] ? key : "normal";
   cpuStyle = CPU_STYLES[Math.floor(Math.random() * CPU_STYLES.length)];
   busy = false;
@@ -401,6 +407,7 @@ function addFx() {
   return box;
 }
 function bigText(text) {
+  text = duoText(text).replace(" +100", cpuKey === "duo" ? "" : " +100");
   const t = document.createElement("strong"); t.textContent = text; addFx().appendChild(t);
   t.animate([{ transform: "scale(3)", opacity: 0 }, { transform: "scale(1)", opacity: 1, offset: 0.2 },
     { transform: "scale(1.05)", opacity: 1, offset: 0.8 }, { transform: "scale(1.4)", opacity: 0 }], { duration: 1400, fill: "forwards" });
@@ -486,13 +493,15 @@ function playSfx(e) {
 }
 
 function showCutin(text, tone = "") {
+  text = duoText(text);
   const el = document.getElementById("cutin");
   el.textContent = text;
   el.className = `cutin show ${tone}`;
-  setTimeout(() => { el.className = "cutin"; }, 650);
+  setTimeout(() => { el.className = "cutin"; }, cpuKey === "duo" ? 1500 : 650);
 }
 
 function setLog(main, sub) {
+  main = duoText(main); sub = duoText(sub);
   document.getElementById("logMain").textContent = main;
   document.getElementById("logSub").textContent = sub;
 }
@@ -696,7 +705,7 @@ function showResult() {
   const isNew = best[cpuKey] === undefined || score > best[cpuKey];
   if (isNew) { best[cpuKey] = score; try { localStorage.setItem("yukiBest2", JSON.stringify(best)); } catch {} showBest(); }
   document.getElementById("rBest").textContent = isNew ? "🏆 自己ベスト更新！" : `自己ベスト ${best[cpuKey]} pt`;
-  copyText = `雪合戦タイマン ⛄\n${vs}\n${score}pt『${title}』\n#雪合戦タイマン #個人開発`;
+  copyText = `欲張り雪合戦 ⛄\n${vs}\n${score}pt『${title}』\n#欲張り雪合戦 #個人開発`;
   document.getElementById("copyBtn").textContent = "📋 結果をコピー";
   document.getElementById("rStats").textContent = `${vs} ／ ${s.turns}ターン・平均${avg.toFixed(1)}秒 ／ 投げ勝ち${s.clash} ・ ため撃ち${s.snipe} ・ 貫通${s.pierce} ・ ガード${s.guard} ・ カウンター${s.counter} ・ 雪崩${s.myAva}`;
 }
@@ -710,11 +719,11 @@ function flyBall(dir, ballLv) {
   el.style.animation = `${dir === "p2c" ? "flyPtoC" : "flyCtoP"} 0.42s ease-in-out forwards`;
 }
 
-function playTurn(pAct) {
+function playTurn(pAct, duoAct) {
   if (busy || state.over) return;
   busy = true; render();
 
-  const cAct = cpuKey === "god" ? chooseGod(pAct) : chooseCpu(); // 神以外は今の手を見ない
+  const cAct = cpuKey === "duo" ? duoAct : cpuKey === "god" ? chooseGod(pAct) : chooseCpu(); // 神以外は今の手を見ない
   remember(pAct);
   const game = state;
   state.turns++;
@@ -791,7 +800,9 @@ function playTurn(pAct) {
     state.pScore += pPt; state.cScore += cPt;
     if (pPt || cPt) { state.pBall = 1; state.cBall = 1; state.pShield = 2; state.cShield = 2; }
 
-    if (state.pScore >= 3 || state.cScore >= 3) {
+    if (cpuKey === "duo" && (state.pScore >= 3 || state.cScore >= 3 || state.turns >= DUO_MAX)) {
+      finishDuo();
+    } else if (state.pScore >= 3 || state.cScore >= 3) {
       state.over = true;
       showResult();
       const rankLabel = CPU_RANKS[cpuKey].label;
@@ -804,17 +815,14 @@ function playTurn(pAct) {
       document.getElementById("resultBanner").style.display = "flex";
     } else {
       setSprites("idle", "idle");
-      setLog(main, sub);
+      const jp = { charge: "ためる", throw: "投げる", hide: "隠れる" };
+      setLog(main, cpuKey === "duo" ? `1P：${jp[pAct]} ／ 2P：${jp[cAct]}　${duoText(sub)}` : sub);
     }
     busy = false; render();
     state.since = performance.now();
   }, 560);
 }
 
-// ページを開いた瞬間にルールを自動表示
-window.addEventListener("DOMContentLoaded", () => {
-  toggleHelp(true);
-});
 </script>
 <style>
   .rk-btn { width:100%; padding:10px; border-radius:10px; border:1px solid var(--warn); background:var(--panel); color:var(--warn); font-weight:800; cursor:pointer; }
@@ -910,6 +918,169 @@ async function openRanking() {
     if (first) store.set("yukiVisit", today);
     rkEl("rkCount").textContent = `⛄ のべ${data.visitors}人が参戦`;
   } catch {}
+})();
+</script>
+<style>
+  #home { position:fixed; inset:0; z-index:40; background:var(--bg); display:flex; justify-content:center; overflow-y:auto; }
+  .home-in { width:100%; max-width:430px; margin:auto 0; padding:16px; display:flex; flex-direction:column; gap:14px; }
+  #home h1 { margin:0; text-align:center; font-size:2.1rem; font-weight:900; }
+  .home-art { position:relative; aspect-ratio:4/3; border-radius:18px; overflow:hidden; border:1px solid #334155; }
+  .home-art img { position:absolute; object-fit:contain; }
+  .home-art .bg { inset:0; width:100%; height:100%; object-fit:cover; }
+  .home-art .p { left:3%; bottom:6%; width:42%; }
+  .home-art .c { right:3%; bottom:6%; width:42%; }
+  .home-art .b { left:43%; top:28%; width:14%; }
+  #startBtn { padding:16px; border:none; border-radius:14px; background:var(--accent); color:var(--bg); font-size:1.3rem; font-weight:900; cursor:pointer; }
+</style>
+<div id="home">
+  <div class="home-in">
+    <h1>欲張り雪合戦</h1>
+    <div class="home-art">
+      <img class="bg" id="homeBg" alt="">
+      <img class="p" id="homeP" alt="">
+      <img class="b" id="homeB" alt="">
+      <img class="c" id="homeC" alt="">
+    </div>
+    <button type="button" id="startBtn" onclick="leaveHome()">スタート</button>
+  </div>
+</div>
+<script>
+rkEl("homeBg").src = IMG.bg_snow; rkEl("homeP").src = IMG.p_idle;
+rkEl("homeB").src = IMG.ball_l;   rkEl("homeC").src = IMG.c_idle;
+rkEl("startBtn").insertAdjacentHTML("afterend", '<button type="button" class="rk-btn" onclick="openRanking()">🏆 ランキングを見る</button>');
+rkEl("startBtn").parentNode.appendChild(rkEl("rkCount"));   // 参戦人数はホームに表示
+function leaveHome() {
+  rkEl("home").style.display = "none";
+  toggleHelp(true);   // スタートしたらルールを表示
+}
+</script>
+<style>
+  #duo { display:none; position:fixed; inset:0; z-index:30; background:var(--bg); justify-content:center; align-items:center; padding:16px; }
+  #duo .modal { text-align:center; }
+  #duoNext { display:none; }
+  .duo-cards { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .duo-card { border:1px solid #475569; border-radius:12px; padding:8px; font-size:.85rem; }
+  .duo-ball { height:60px; display:flex; align-items:center; justify-content:center; }
+  #duo .duo-act { width:100%; padding:12px; display:flex; flex-direction:column; align-items:center; gap:4px; font-size:1.15rem; }
+  #duo .duo-act small { font-size:.75rem; line-height:1.4; }
+  #duo .modal { max-height:100%; overflow-y:auto; }
+</style>
+<div id="duo"><div class="modal"><h3 id="duoHead"></h3><div id="duoInfo" style="font-size:.9rem;line-height:1.8;white-space:pre-line"></div><div id="duoBtns" style="display:flex;flex-direction:column;gap:8px"></div></div></div>
+<script>
+const DUO_MAX = 30;
+function duoText(t) {   // 「あなた目線」の文章を1P・2Pに直す
+  if (cpuKey !== "duo") return t;
+  const words = [["投げ合いに勝利", "投げ合いは1Pの勝ち"], ["投げ合いに敗北", "投げ合いは2Pの勝ち"], ["盾でガードされた", "2Pが盾でガード"],
+    ["ためている隙に命中", "1Pのため撃ちが命中"], ["ためている隙に被弾", "2Pのため撃ちが命中"], ["巨大雪玉が貫通", "1Pの巨大雪玉が貫通"],
+    ["巨大雪玉に貫通された", "2Pの巨大雪玉が貫通"], ["相手の玉を防いだ", "1Pが盾でガード"], ["ナイスガード！", "1Pのナイスガード！"], ["大に盾を割られた", "大が1Pの盾を粉砕"],
+    ["最強を食らった", "2Pの最強の一撃"], ["あなた", "1P"], ["相手", "2P"]];
+  return words.reduce((x, [a, b]) => x.replaceAll(a, b), String(t));
+}
+function duoShow(head, info, buttons) {
+  rkEl("duoHead").textContent = head;
+  rkEl("duoInfo").textContent = info;
+  rkEl("duoBtns").textContent = "";
+  for (const [label, fn, off] of buttons) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "rk-btn"; b.textContent = label; b.disabled = !!off; b.onclick = fn;
+    rkEl("duoBtns").appendChild(b);
+  }
+  rkEl("duo").style.display = "flex";
+}
+function duoInfoText() {
+  const line = (n, ball, sh) => `${n}　玉:${NAMES[ball]}　盾:${sh}回`;
+  return `${state.pScore} - ${state.cScore}　残り${DUO_MAX - state.turns}ターン\n${line("1P", state.pBall, state.pShield)}\n${line("2P", state.cBall, state.cShield)}`;
+}
+function duoPass(player, next) {   // 前の人の手が見えないように一度隠す
+  duoShow(`${player}に渡してね`, "相手は画面を見ないでね", [[`${player}です（手を選ぶ）`, next]]);
+}
+function duoChoose(player, ball, shield, done) {
+  const is1 = player === "1P";
+  const foe = is1 ? state.cBall : state.pBall, foeShield = is1 ? state.cShield : state.pShield;
+  duoShow(`${player}の手を選ぶ`, `${state.pScore} - ${state.cScore}　残り${DUO_MAX - state.turns}ターン`, []);
+  const card = (who, b, sh) => `<div class="duo-card"><b>${who}</b>
+    <div class="duo-ball">${b ? `<img src="${BALL_SRC[b]}" alt="" style="width:${18 + b * 10}px">` : ""}</div>
+    <div>玉：${NAMES[b]}</div><div>${"🛡️".repeat(sh) || "盾なし"}</div></div>`;
+  const btn = (act, cls, title, desc, off) =>
+    `<button type="button" class="btn ${cls} duo-act" data-act="${act}" ${off ? "disabled" : ""}><span>${title}</span><small>${desc}</small></button>`;
+  const charge = ball === 4 ? "もう最大です" : ball === 3 ? "⚠️ 20%で最強・80%で雪崩（自爆）"
+    : `玉を育てる：${NAMES[ball]} → ${NAMES[ball + 1]}（投げられると当たる）`;
+  const thr = ball === 0 ? "玉がないので投げられない" : ball === 4 ? "最強！全部に勝つ・盾も貫通・2点"
+    : ball === 3 ? "大を投げる：盾を貫通！小とは相打ち"
+    : `${NAMES[ball]}を投げる：ためている相手に命中`;
+  const hide = shield <= 0 ? "盾切れ（ほかの手で回復）" : `小・中を防ぐ（大は貫通）　連続あと${shield}回`;
+  rkEl("duoBtns").innerHTML =
+    `<div class="duo-cards">${card("自分", ball, shield)}${card("相手", foe, foeShield)}</div>` +
+    btn("charge", "btn-charge", "❄️ ためる", charge, ball === 4) +
+    btn("throw", "btn-throw", "🎯 投げる", thr, ball === 0) +
+    btn("hide", "btn-hide", "🛡️ 隠れる", hide, shield <= 0);
+  rkEl("duoBtns").querySelectorAll(".duo-act").forEach(b => b.onclick = () => done(b.dataset.act));
+}
+function duoTurn() {
+  if (busy || state.over) return;
+  duoChoose("1P", state.pBall, state.pShield, a =>
+    duoPass("2P", () => duoChoose("2P", state.cBall, state.cShield, b => {
+      duoCountdown(3, () => playTurn(a, b));
+    })));
+}
+function duoCountdown(n, done) {   // 2人で画面を見るための間
+  duoShow("2人で画面を見てね", "", []);
+  rkEl("duoInfo").innerHTML = `<div style="font-size:4rem;font-weight:900">${n}</div>`;
+  setTimeout(() => {
+    if (n > 1) return duoCountdown(n - 1, done);
+    rkEl("duo").style.display = "none";
+    done();
+  }, 700);
+}
+function duoReset() {   // CPU戦の表示に戻す
+  cpuKey = "normal";
+  rkEl("duo").style.display = "none";
+  rkEl("duoNext").style.display = "none";
+  rkEl("pName").textContent = "あなた";
+  for (const id of ["rkForm", "rkMsg", "copyBtn", "rBest"]) rkEl(id).style.display = "";
+}
+function startDuo() {
+  startGame("easy");
+  cpuKey = "duo";
+  rkEl("pName").textContent = "1P";
+  rkEl("cLabel").textContent = "2P";
+  rkEl("controls").style.display = "none";
+  rkEl("duoNext").style.display = "block";
+  setLog("第1ターン！", "下のボタンから手を選んでね");
+}
+function finishDuo() {   // ランキング・自己ベストには残さない
+  state.over = true;
+  stopBgm();
+  const p = state.pScore, c = state.cScore;
+  const winner = p === c ? "引き分け" : p > c ? "1Pの勝ち！" : "2Pの勝ち！";
+  rkEl("rTitle").textContent = winner;
+  rkEl("rScore").textContent = `${p} - ${c}`;
+  rkEl("rStats").textContent = `${state.turns}ターン`;
+  for (const id of ["rkForm", "rkMsg", "copyBtn", "rBest"]) rkEl(id).style.display = "none";
+  setLog(winner, `${p} - ${c}`);
+  rkEl("controls").style.display = "none";
+  rkEl("duoNext").style.display = "none";
+  rkEl("resultBanner").style.display = "flex";
+}
+rkEl("controls").insertAdjacentHTML("afterend", '<button type="button" class="rk-btn" id="duoNext" onclick="duoTurn()">手を選ぶ（1Pから）</button>');
+</script>
+<style>
+  #selectScreen { flex-direction:row; flex-wrap:wrap; align-content:flex-start; gap:6px; overflow:visible; }
+  #selectScreen > * { width:100%; margin:0; }
+  #selectScreen > .cpu-card { width:calc(50% - 3px); min-height:120px; padding:14px 10px; display:flex; flex-direction:column; justify-content:center; text-align:center; }
+  #selectScreen .cpu-name { font-size:1.1rem; }
+  #selectScreen .cpu-desc, #selectScreen .log-sub { font-size:.85rem; line-height:1.5; }
+  #selectScreen > button { padding:7px !important; font-size:.8rem; }
+  #selectScreen > button[onclick^="resetHabits"] { order:1; background:transparent !important; color:var(--muted) !important; border:1px solid #334155 !important; }
+  #selectScreen > .cpu-card[style*="opacity"] { order:2; width:100%; min-height:0; }
+</style>
+<script>
+(function shortDesc() {   // 説明を短くする
+  const text = { easy: "ミス多め（×1.0）", normal: "標準（×1.2）", hard: "圧が強い（×1.5）",
+    extreme: "あなたのクセを学習する（×2.0）", god: "あなたの手を見てから動く。まれに油断（×3.0）", duo: "交代で手を選ぶ・30ターンまで" };
+  document.querySelectorAll("#selectScreen > .cpu-card[onclick]").forEach(c => {
+    c.querySelector(".cpu-desc").textContent = text[c.getAttribute("onclick").split("'")[1]];
+  });
 })();
 </script>
 </body>
