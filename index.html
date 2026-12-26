@@ -3,7 +3,17 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>欲張り雪合戦</title>
+<title>欲張り雪合戦｜クセを学習するCPUと読み合い勝負</title>
+<meta name="description" content="ためる・投げる・隠れるを同時に選ぶ、無料の読み合いブラウザゲーム。CPU戦、ランキング、1台で2人対戦も。">
+<link rel="canonical" href="https://uoearmfnsbvc.github.io/yukigassen/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://uoearmfnsbvc.github.io/yukigassen/">
+<meta property="og:title" content="欲張り雪合戦｜クセを学習するCPUと読み合い勝負">
+<meta property="og:description" content="ためる・投げる・隠れるを同時に選ぶ、無料の読み合いブラウザゲーム。CPU戦、ランキング、1台で2人対戦も。">
+<meta property="og:image" content="https://uoearmfnsbvc.github.io/yukigassen/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <style>
   :root {
     --bg: #0f172a; --panel: #1e293b; --accent: #38bdf8;
@@ -210,7 +220,7 @@
     <div class="cpu-card" style="border-color:var(--warn)" onclick="startGame('god')">
       <div class="cpu-name">👁️ 神（後出し）</div>
       <div class="log-sub" data-best="god"></div>
-      <div class="cpu-desc">あなたの手を見てから動く。まれに油断する（倍率 ×3.0）</div>
+      <div class="cpu-desc">あなたの手を見てから動く。ときどき油断する（勝てば倍率 ×5.0）</div>
     </div>
     <button type="button" onclick="resetHabits(this)" style="width:100%;padding:10px;border-radius:10px;border:none;background:#38bdf8;color:#0f172a;font-weight:bold">🧹 絶対零度のクセ学習をリセット</button>
     <div class="cpu-card" style="border-color:var(--accent)" onclick="startGame('duo')">
@@ -641,7 +651,7 @@ function chooseSmart(reading) {
 
 // ===== 神：あなたの手を見てから決める（画面にも明記する） =====
 const GOD_VAL = [0.885,0.885,0.885,0.885,0.885,0.885,0.885,0.885,0.885,0.859,0.859,0.859,0.859,0.859,0.859,-1,-1,-1,0.784,0.784,0.784,0.784,0.784,0.784,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-2,-2,-2,-2,-2,-2,-2,-2,-2,0.941,0.97,1,0.941,0.97,1,0.941,0.97,1,0.913,0.913,0.913,0.913,0.913,0.913,0.859,0.859,0.859,0.913,0.913,0.913,0.913,0.913,0.913,-1,-1,-1,0.808,0.833,0.859,-0.941,0.833,0.859,-0.97,-0.97,0.859,-2,-2,-2,-2,-2,-2,-2,-2,-2,0.97,0.97,1,0.97,0.97,1,0.97,0.97,1,0.941,0.97,1,0.941,0.97,1,0.941,0.941,1,0.941,0.941,0.941,0.941,0.941,0.941,0.859,0.859,0.859,-1,-1,-1,-1,-1,-1,-1,-1,-1,-2,-2,-2,-2,-2,-2,-2,-2,-2,1,1,1,1,1,1,1,1,1,0.97,0.97,0.97,0.97,0.97,0.97,0.859,0.859,0.859,1,1,1,1,1,1,1,1,1,0.859,0.859,0.859,0.859,0.859,0.859,0.859,0.859,0.859,-1.2,-1.2,-1.2,-1.2,-1.2,-1.2,-1.2,-1.2,-1.2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1.2,1.2,1.2,1.2,1.2,1.2,1.2,1.2,1.2,0.859,0.859,0.859,0.859,0.859,0.859,0.859,0.859,0.859];
-const GOD_MISS = 0.15; // 油断する確率。0にすると絶対に勝てない
+const GOD_MISS = 0.30; // 油断する確率。0にすると絶対に勝てない
 function chooseGod(pAct) {
   if (Math.random() < GOD_MISS) return chooseSmart(false); // 油断した時だけ手を見ない
   const { cBall: a, pBall: b, cShield, pShield } = state;
@@ -691,7 +701,8 @@ function showResult() {
   const raw = (win ? 1000 : 200) + (s.pScore - s.cScore) * 100
     + s.clash * 120 + s.snipe * 80 + s.pierce * 150 + Math.min(s.guard, 6) * 10 + s.counter * 100 - s.myAva * 150
     + (win ? Math.max(0, 40 - s.turns) * 6 + Math.min(100, Math.max(0, 4 - avg) * 25) : 0);   // 速攻・即断ボーナス
-  const score = Math.max(0, Math.round(raw * CPU_RANKS[cpuKey].mult));
+  let score = Math.min(20000, Math.max(0, Math.round(raw * (cpuKey === "god" && state.pScore >= 3 ? 5.0 : CPU_RANKS[cpuKey].mult)))); // 神は勝った時だけ×5。20000はランキングの上限
+  if (cpuKey === "god" && win) score = Math.max(score, 5000);   // 神に勝てば最低5000点
   const title = win && cpuKey === "god" ? "神を超えし者"
     : win && cpuKey === "extreme" ? "氷点下の支配者"
     : win && s.cScore === 0 ? "無傷の雪将軍"
@@ -782,13 +793,21 @@ function playTurn(pAct, duoAct) {
   if (wasGuard && pPt && pAct === "throw") { cut = "⚡ カウンター！"; tone = "good"; bigText("⚡ カウンター！ +100"); }
   if (pAva || cAva) bigBoom();
   playSfx({ pAct, cAct, pPt, cPt, level: pBefore, ava: pAva || cAva, superb: superP || superC, counter: wasGuard && pPt > 0 && pAct === "throw" });
-  showCutin(cut, tone);
-  setSprites(pMood, cMood);
-  if (pMood === "hurt" || pMood === "boom") {
-    document.getElementById("pImg").classList.add("shake");
-    document.getElementById("flash").classList.add("on");
-  }
-  if (cMood === "hurt" || cMood === "boom") document.getElementById("cImg").classList.add("shake");
+  // 玉が当たる瞬間（0.42秒後）に、表情・爆発・倒れる動きをそろえる
+  const hitDelay = (pPt || cPt) && !(pAva || cAva) ? 420 : 0;
+  const goesOn = state.pScore + pPt < 3 && state.cScore + cPt < 3 && !(cpuKey === "duo" && state.turns >= DUO_MAX);
+  const impact = () => {
+    if (state !== game) return;
+    showCutin(cut, tone);
+    setSprites(pMood, cMood);
+    if (pMood === "hurt" || pMood === "boom") {
+      document.getElementById("pImg").classList.add("shake");
+      document.getElementById("flash").classList.add("on");
+    }
+    if (cMood === "hurt" || cMood === "boom") document.getElementById("cImg").classList.add("shake");
+    if ((pPt || cPt) && goesOn) knockDown(pPt ? "cImg" : "pImg");
+  };
+  hitDelay ? setTimeout(impact, hitDelay) : impact();
 
   setTimeout(() => {
     document.getElementById("pImg").classList.remove("shake");
@@ -799,6 +818,12 @@ function playTurn(pAct, duoAct) {
     if (wasGuard && pPt && pAct === "throw") state.counter++; // 防いで次の手で反撃
     state.pScore += pPt; state.cScore += cPt;
     if (pPt || cPt) { state.pBall = 1; state.cBall = 1; state.pShield = 2; state.cShield = 2; }
+    if ((pPt || cPt) && state.pScore < 3 && state.cScore < 3 && !(cpuKey === "duo" && state.turns >= DUO_MAX)) {
+      const st = state;
+      st.round = (st.round || 1) + 1;
+      // 得点の演出が終わってから、次のラウンドを知らせる
+      roundScene(st);
+    }
 
     if (cpuKey === "duo" && (state.pScore >= 3 || state.cScore >= 3 || state.turns >= DUO_MAX)) {
       finishDuo();
@@ -820,7 +845,7 @@ function playTurn(pAct, duoAct) {
     }
     busy = false; render();
     state.since = performance.now();
-  }, 560);
+  }, 560 + hitDelay);
 }
 
 </script>
@@ -942,6 +967,10 @@ async function openRanking() {
       <img class="c" id="homeC" alt="">
     </div>
     <button type="button" id="startBtn" onclick="leaveHome()">スタート</button>
+    <section id="howto" style="order:1;font-size:.78rem;line-height:1.7;color:var(--muted)">
+      <h2 style="font-size:.9rem;margin:0 0 4px">遊び方</h2>
+      2人が同時に「ためる・投げる・隠れる」を選ぶ雪合戦です。ためると雪玉が大きくなり、ためている相手に投げると1点。盾は小と中の玉を防げます。大の玉からさらにためると、強い玉ができるか雪崩で自爆します。先に3点取れば勝ちです。
+    </section>
   </div>
 </div>
 <script>
@@ -1020,17 +1049,11 @@ function duoTurn() {
   if (busy || state.over) return;
   duoChoose("1P", state.pBall, state.pShield, a =>
     duoPass("2P", () => duoChoose("2P", state.cBall, state.cShield, b => {
-      duoCountdown(3, () => playTurn(a, b));
+      duoShow("2人で画面を見てね", "準備ができたら結果発表！", [["結果を見る", () => {
+        rkEl("duo").style.display = "none";
+        playTurn(a, b);
+      }]]);
     })));
-}
-function duoCountdown(n, done) {   // 2人で画面を見るための間
-  duoShow("2人で画面を見てね", "", []);
-  rkEl("duoInfo").innerHTML = `<div style="font-size:4rem;font-weight:900">${n}</div>`;
-  setTimeout(() => {
-    if (n > 1) return duoCountdown(n - 1, done);
-    rkEl("duo").style.display = "none";
-    done();
-  }, 700);
 }
 function duoReset() {   // CPU戦の表示に戻す
   cpuKey = "normal";
@@ -1077,11 +1100,47 @@ rkEl("controls").insertAdjacentHTML("afterend", '<button type="button" class="rk
 <script>
 (function shortDesc() {   // 説明を短くする
   const text = { easy: "ミス多め（×1.0）", normal: "標準（×1.2）", hard: "圧が強い（×1.5）",
-    extreme: "あなたのクセを学習する（×2.0）", god: "あなたの手を見てから動く。まれに油断（×3.0）", duo: "交代で手を選ぶ・30ターンまで" };
+    extreme: "あなたのクセを学習する（×2.0）", god: "あなたの手を見てから動く。ときどき油断（勝てば×5.0）", duo: "交代で手を選ぶ・30ターンまで" };
   document.querySelectorAll("#selectScreen > .cpu-card[onclick]").forEach(c => {
     c.querySelector(".cpu-desc").textContent = text[c.getAttribute("onclick").split("'")[1]];
   });
 })();
+</script>
+<style>
+  #hitBoom { position:fixed; z-index:34; transform:translate(-50%,-50%); font-size:5rem; opacity:0; pointer-events:none; }
+  #hitBoom.on { animation:boom .9s ease-out; }
+  #roundScene { position:fixed; inset:0; z-index:35; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:12px;
+    background:#000; color:#fff; opacity:0; visibility:hidden; transition:opacity .25s, visibility .25s; cursor:pointer; }
+  #roundScene.on { opacity:.94; visibility:visible; }
+  #roundScene b { font-size:2.4rem; }
+  .down-left { animation:downLeft .6s ease-in forwards; }
+  .down-right { animation:downRight .6s ease-in forwards; }
+  @keyframes boom { 0% { opacity:0; scale:.3; } 25% { opacity:1; scale:1.3; } 100% { opacity:0; scale:1.6; } }
+  @keyframes downLeft { 20% { filter:brightness(2.5); } 100% { rotate:-85deg; translate:-12% 22%; filter:grayscale(1) brightness(.7); } }
+  @keyframes downRight { 20% { filter:brightness(2.5); } 100% { rotate:85deg; translate:12% 22%; filter:grayscale(1) brightness(.7); } }
+</style>
+<div id="hitBoom">💥</div>
+<div id="roundScene" onclick="this.classList.remove('on')"><b></b><span></span></div>
+<script>
+function knockDown(loserId) {   // 撃たれた側が爆発して倒れる
+  const loser = rkEl(loserId), boom = rkEl("hitBoom"), r = loser.getBoundingClientRect();
+  boom.style.left = `${r.left + r.width / 2}px`;
+  boom.style.top = `${r.top + r.height / 2}px`;
+  boom.classList.add("on");
+  loser.classList.add(loserId === "pImg" ? "down-left" : "down-right");
+  setTimeout(() => boom.classList.remove("on"), 900);
+  setTimeout(() => loser.classList.remove("down-left", "down-right"), 1900);
+}
+function roundScene(st) {   // 倒れた姿を見せてから、暗転して次のラウンド
+  const scene = rkEl("roundScene");
+  setTimeout(() => {
+    if (st !== state || st.over || rkEl("selectScreen").style.display !== "none") return;
+    scene.querySelector("b").textContent = `第${st.round}ラウンド`;
+    scene.querySelector("span").textContent = `${st.pScore} - ${st.cScore}　スタート！`;
+    scene.classList.add("on");
+    setTimeout(() => scene.classList.remove("on"), 1400);
+  }, 1100);
+}
 </script>
 </body>
 </html>
